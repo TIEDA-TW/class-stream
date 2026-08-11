@@ -1,4 +1,4 @@
-# 3D Code-Broadcaster
+# class-stream
 
 **Wireless screen broadcasting for kids' coding classrooms** — teachers broadcast Roblox Studio / Minecraft Education screens to 20+ student BYOD devices in real time. LAN-only, zero installation, zero terminal usage.
 

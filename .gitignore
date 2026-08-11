@@ -2,6 +2,6 @@
 broadcaster
 broadcaster-mac
 *.log
-dist/broadcaster-windows-amd64.exe
-dist/broadcaster-macos-arm64
-dist/broadcaster-macos-amd64
+!dist/broadcaster-windows-amd64.exe
+!dist/broadcaster-macos-arm64
+!dist/broadcaster-macos-amd64

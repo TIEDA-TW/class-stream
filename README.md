@@ -1,4 +1,4 @@
-# 3D Code-Broadcaster
+# class-stream
 
 **兒童程式教室無線畫面廣播系統** — 老師端一鍵廣播 Roblox Studio / Minecraft Education 畫面，最多 20+ 台學生 BYOD 設備即時觀看，純區域網路運作、零安裝、零終端機操作。
 
