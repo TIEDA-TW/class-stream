@@ -10,10 +10,14 @@
   Chrome 三個平台，畫面皆能正常顯示（過程中修正了三個 bug，見下方除錯記錄）。
 - 已完成 Phase 3 的三項 UI 優化（停止廣播、操作說明頁、中英文切換）、開源授權
   （LICENSE/NOTICE.md）、多教室標籤功能。
-- **Phase 2 SFU 多人扇出程式邏輯已完成並 build 通過**，原 `internal/signal` 已改寫為
-  `internal/sfu`（Hub 改用 `map[string]*viewerConn` 登記多學生），main.go 同步更新
-  import 與新增 `/api/stats`。**尚未實機測試多學生同時觀看**，這是接下來第一件事。
-- 卡住的地方：無，等待使用者用多裝置實測 Phase 2。
+- **Phase 2 SFU 多人扇出已實機驗證通過。** 使用者同時用 Windows 電腦、iPad、
+  Android 手機三台裝置連線，老師端畫面能同時正常廣播給全部三台，多消費者
+  扇出、PLI on-join、trickle ICE 皆運作正常。過程中額外修正一個 host.html
+  的語法錯誤（多餘的 `});` 導致按鈕完全沒反應，已修正並用 `node --check`
+  驗證三個頁面的 inline script 語法）。
+- 下一步：Phase 4（打包成正式的 Windows/macOS 執行檔）或先補 20 台等級的
+  負載/2 小時穩定度測試（Phase 5），兩者皆待使用者決定優先順序。
+- 卡住的地方：無。
 
 ### 除錯記錄（Phase 1 過程中修正的 bug，供未來參考）
 
@@ -76,9 +80,9 @@
       （選擇「斷線讓學生重連」而非 `ReplaceTrack`，因為前者已測試過且更簡單）
 - [x] `/api/stats` 回傳 `viewerCount`，host.html 每 3 秒輪詢並顯示「目前連線學生數」
 
-**尚未實機驗證：** 多學生同時觀看（目前僅程式邏輯完成與 build 通過，需要使用者
-用電腦多分頁 + 手機 + iPad 同時連線測試，確認扇出、老師斷線重連、學生離開後
-`viewerCount` 正確歸零）。20 台的正式負載測試仍屬 Phase 5 範疇。
+**實機驗證結果：** PASS。使用者用 Windows 電腦 + iPad + Android 手機三台裝置
+同時連線，老師端畫面能同時廣播給全部三台。Phase 2 核心目標（多學生扇出）
+達成。20 台等級的正式負載測試與 2 小時穩定度仍屬 Phase 5 範疇，尚未執行。
 
 ## Phase 3 — 前端頁面
 
