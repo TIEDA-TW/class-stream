@@ -2,35 +2,65 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<title>教師端 — 開始廣播 (Phase 1 驗證版)</title>
+<title>3D Code-Broadcaster</title>
 <style>
   body { font-family: sans-serif; text-align: center; padding: 2rem; background:#111; color:#eee; }
-  button { font-size: 1.5rem; padding: 1rem 2rem; border-radius: 8px; border:none; background:#2d7; color:#000; cursor:pointer; }
+  button { font-size: 1.5rem; padding: 1rem 2rem; border-radius: 8px; border:none; cursor:pointer; }
+  #startBtn { background:#2d7; color:#000; }
+  #stopBtn { background:#d43; color:#fff; }
   #status { margin-top: 1rem; font-size: 1.1rem; color:#8f8; }
   video { margin-top: 1rem; max-width: 480px; border: 2px solid #444; }
   #joinBox { margin: 1.5rem auto; padding: 1rem; max-width: 420px; background:#1b1b1b; border-radius: 12px; }
   #joinBox img { display:block; margin: 0.5rem auto; background:#fff; padding: 8px; border-radius: 8px; }
   #joinBox a { color:#8cf; word-break: break-all; }
+  #classroomLabel { font-size: 1rem; padding: 0.4rem 0.6rem; border-radius: 6px; border:1px solid #444;
+                     background:#1b1b1b; color:#eee; width: 220px; text-align:center; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; max-width: 640px; margin: 0 auto 1rem; }
+  .topbar button { font-size: 0.9rem; padding: 0.3rem 0.7rem; background:#222; color:#eee; border:1px solid #444; border-radius:6px; }
+  #helpLink { color:#8cf; text-decoration:none; font-size: 0.95rem; }
+  footer { margin-top: 3rem; font-size: 0.75rem; color:#666; }
 </style>
 </head>
 <body>
-  <h1>老師端（Phase 1 驗證版）</h1>
-  <p>此頁需要 <b>Chrome 或 Edge</b>（Safari 桌面版不支援 getDisplayMedia 螢幕擷取）。<br>
-     <b>學生端不受此限制</b>——iPad 用 Chrome 或內建瀏覽器都可以觀看畫面。</p>
+  <div class="topbar">
+    <a id="helpLink" href="/help" target="_blank" data-i18n="helpLink"></a>
+    <div>
+      <button onclick="setLang('zh-Hant')">中文</button>
+      <button onclick="setLang('en')">English</button>
+    </div>
+  </div>
+
+  <h1 data-i18n="hostTitle"></h1>
+  <p data-i18n="hostBrowserNote"></p>
+
+  <div>
+    <input id="classroomLabel" type="text" placeholder="教室名稱（例如：教室A / 王老師）" maxlength="40">
+  </div>
 
   <div id="joinBox">
-    <div>學生請掃描 QR Code，或輸入以下網址：</div>
-    <img id="qr" src="/qrcode.png" alt="學生端 QR Code" width="240" height="240">
+    <div data-i18n="joinHint"></div>
+    <img id="qr" src="/qrcode.png" alt="QR Code" width="240" height="240">
     <a id="viewerLink" href="#" target="_blank"></a>
   </div>
 
-  <button id="startBtn">開始廣播</button>
-  <div id="status">尚未開始</div>
+  <button id="startBtn" data-i18n="startBtn"></button>
+  <button id="stopBtn" data-i18n="stopBtn" style="display:none;"></button>
+  <div id="status" data-i18n="statusIdle"></div>
   <video id="preview" autoplay muted playsinline></video>
 
+  <footer>台灣資訊教育發展協會 · Taiwan Information Education Development Association</footer>
+
+<script src="/lang.js"></script>
 <script>
 const statusEl = document.getElementById('status');
 const preview = document.getElementById('preview');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const labelInput = document.getElementById('classroomLabel');
+
+let currentStream = null;
+let currentPC = null;
+let currentWS = null;
 
 fetch('/api/viewer-info').then(r => r.json()).then(info => {
   const link = document.getElementById('viewerLink');
@@ -38,14 +68,37 @@ fetch('/api/viewer-info').then(r => r.json()).then(info => {
   link.textContent = info.viewerURL;
 });
 
-document.getElementById('startBtn').onclick = async () => {
+fetch('/api/classroom-label').then(r => r.json()).then(info => {
+  if (info.label) labelInput.value = info.label;
+});
+labelInput.addEventListener('change', () => {
+  fetch('/api/classroom-label', { method: 'POST', body: labelInput.value });
+});
+
+function cleanupBroadcast(statusKey) {
+  if (currentStream) currentStream.getTracks().forEach(tr => tr.stop());
+  if (currentPC) currentPC.close();
+  if (currentWS) currentWS.close();
+  currentStream = currentPC = currentWS = null;
+  preview.srcObject = null;
+  statusEl.textContent = t(statusKey);
+  startBtn.style.display = 'inline-block';
+  stopBtn.style.display = 'none';
+}
+
+stopBtn.onclick = () => cleanupBroadcast('statusStopped');
+
+startBtn.onclick = async () => {
   try {
-    statusEl.textContent = '請求螢幕擷取權限...';
+    statusEl.textContent = t('statusRequesting');
     const stream = await navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: 24 },
       audio: false // SPEC.md: 純畫面廣播，不傳聲音
     });
+    currentStream = stream;
     preview.srcObject = stream;
+    startBtn.style.display = 'none';
+    stopBtn.style.display = 'inline-block';
 
     const track = stream.getVideoTracks()[0];
     // SPEC.md §5: 用 'text' 而非 'detail'（VP9 已知 bug，這裡雖用 H.264 仍照規格統一設定）
@@ -53,8 +106,10 @@ document.getElementById('startBtn').onclick = async () => {
 
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     const ws = new WebSocket(`${proto}://${location.host}/ws/host`);
+    currentWS = ws;
 
     const pc = new RTCPeerConnection({ iceServers: [] }); // SPEC.md §2.2: 不使用 STUN/TURN
+    currentPC = pc;
     pc.addTrack(track, stream);
 
     // SPEC.md §5: 頻寬吃緊時降幀率、不降解析度，避免程式碼文字糊掉
@@ -79,20 +134,21 @@ document.getElementById('startBtn').onclick = async () => {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       ws.send(JSON.stringify({ type: 'offer', data: offer }));
-      statusEl.textContent = '已連線，等待學生加入...';
+      statusEl.textContent = t('statusWaiting');
     };
 
     ws.onmessage = async (evt) => {
       const msg = JSON.parse(evt.data);
       if (msg.type === 'answer') {
         await pc.setRemoteDescription(msg.data);
-        statusEl.textContent = '廣播中';
+        statusEl.textContent = t('statusBroadcasting');
       } else if (msg.type === 'candidate') {
         await pc.addIceCandidate(msg.data);
       }
     };
 
-    track.onended = () => { statusEl.textContent = '廣播已停止'; };
+    // 老師直接點瀏覽器原生分享列的「停止分享」時也要走同一套清理流程
+    track.onended = () => cleanupBroadcast('statusStopped');
   } catch (err) {
     statusEl.textContent = '錯誤: ' + err.message;
     console.error(err);

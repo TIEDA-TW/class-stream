@@ -88,6 +88,13 @@ func (h *Hub) HostHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer pc.Close()
+	defer func() {
+		// 老師端連線結束（含主動結束廣播、關閉分頁、網路中斷）時清除 teacherTrack，
+		// 避免新加入的學生連到一條已經沒有人在餵資料的死 track。
+		h.mu.Lock()
+		h.teacherTrack = nil
+		h.mu.Unlock()
+	}()
 
 	var wsMu sync.Mutex
 	pc.OnICECandidate(func(c *webrtc.ICECandidate) {

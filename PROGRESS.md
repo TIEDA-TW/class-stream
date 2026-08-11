@@ -68,9 +68,13 @@
 
 ## Phase 3 — 前端頁面
 
-- [ ] `web/host.html` 完整版：QR Code 產生、開始廣播按鈕、學生連線清單、即時碼率顯示
-- [ ] `web/viewer.html` 完整版：全螢幕 video、自動重連、連線狀態提示
-- [ ] `contentHint = 'text'` + `degradationPreference = 'maintain-resolution'` 設定（SPEC.md §5）
+- [x] `web/host.html`：QR Code 產生、開始/結束廣播按鈕、教室標籤設定、說明頁連結、中英文切換
+- [x] `web/viewer.html`：全螢幕 video、自動重連、連線狀態提示、教室標籤徽章、中英文切換
+- [x] `contentHint = 'text'` + `degradationPreference = 'maintain-resolution'` 設定（SPEC.md §5）
+- [x] `web/help.html` 操作說明頁（各瀏覽器憑證信任步驟、防火牆設定、連線疑難排解）
+- [x] `web/lang.js` 極簡中英文切換（SPEC.md §5.5）
+- [x] 結束廣播：按鈕與瀏覽器原生「停止分享」共用同一套清理流程，伺服器端同步清除 teacherTrack
+- [ ] 學生連線清單、即時碼率顯示（Phase 2 SFU 完成後才有多學生資料可顯示，屆時一併補上）
 
 ## Phase 4 — 打包與交付
 
