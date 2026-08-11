@@ -8,11 +8,22 @@
   button { font-size: 1.5rem; padding: 1rem 2rem; border-radius: 8px; border:none; background:#2d7; color:#000; cursor:pointer; }
   #status { margin-top: 1rem; font-size: 1.1rem; color:#8f8; }
   video { margin-top: 1rem; max-width: 480px; border: 2px solid #444; }
+  #joinBox { margin: 1.5rem auto; padding: 1rem; max-width: 420px; background:#1b1b1b; border-radius: 12px; }
+  #joinBox img { display:block; margin: 0.5rem auto; background:#fff; padding: 8px; border-radius: 8px; }
+  #joinBox a { color:#8cf; word-break: break-all; }
 </style>
 </head>
 <body>
   <h1>老師端（Phase 1 驗證版）</h1>
-  <p>請在 <b>Chrome 或 Edge</b> 開啟此頁（Safari 不支援 getDisplayMedia 螢幕擷取）。</p>
+  <p>此頁需要 <b>Chrome 或 Edge</b>（Safari 桌面版不支援 getDisplayMedia 螢幕擷取）。<br>
+     <b>學生端不受此限制</b>——iPad 用 Chrome 或內建瀏覽器都可以觀看畫面。</p>
+
+  <div id="joinBox">
+    <div>學生請掃描 QR Code，或輸入以下網址：</div>
+    <img id="qr" src="/qrcode.png" alt="學生端 QR Code" width="240" height="240">
+    <a id="viewerLink" href="#" target="_blank"></a>
+  </div>
+
   <button id="startBtn">開始廣播</button>
   <div id="status">尚未開始</div>
   <video id="preview" autoplay muted playsinline></video>
@@ -20,6 +31,12 @@
 <script>
 const statusEl = document.getElementById('status');
 const preview = document.getElementById('preview');
+
+fetch('/api/viewer-info').then(r => r.json()).then(info => {
+  const link = document.getElementById('viewerLink');
+  link.href = info.viewerURL;
+  link.textContent = info.viewerURL;
+});
 
 document.getElementById('startBtn').onclick = async () => {
   try {

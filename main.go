@@ -22,6 +22,8 @@ import (
 
 	"classroom-broadcaster/internal/certgen"
 	"classroom-broadcaster/internal/signal"
+
+	qrcode "github.com/skip2/go-qrcode"
 )
 
 const port = "8443"
@@ -41,7 +43,7 @@ func main() {
 	hub := signal.NewHub()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/{$}", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, filepath.Join("web", "host.html"))
 	})
 	mux.HandleFunc("/viewer", func(w http.ResponseWriter, r *http.Request) {
@@ -53,6 +55,22 @@ func main() {
 	lanIP := certgen.PrimaryLANIP()
 	hostURL := fmt.Sprintf("https://localhost:%s/", port)
 	viewerURL := fmt.Sprintf("https://%s:%s/viewer", lanIP, port)
+
+	// /api/viewer-info 供 host.html 讀取學生端網址並產生 QR Code，
+	// 讓老師端網頁本身就能顯示連線資訊，不需要看終端機（SPEC.md §2.4）。
+	mux.HandleFunc("/api/viewer-info", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"viewerURL":%q}`, viewerURL)
+	})
+	mux.HandleFunc("/qrcode.png", func(w http.ResponseWriter, r *http.Request) {
+		png, err := qrcode.Encode(viewerURL, qrcode.Medium, 320)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		w.Write(png)
+	})
 
 	fmt.Println("========================================")
 	fmt.Println(" 3D Code-Broadcaster — Phase 1 驗證版")
