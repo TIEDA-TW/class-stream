@@ -13,8 +13,14 @@
   `OnICECandidate`/`onicecandidate` 即時送出、`AddICECandidate`/`addIceCandidate` 即時加入。
   另外也排查並解決了 Windows 防火牆規則只允許「公用網路」、電腦切到「私人網路」後規則
   對不上導致連線逾時的問題（使用者已手動在「允許應用程式通過防火牆」勾選私人）。
-- 下一步：使用者用電腦（老師端）+ 手機/iPad（學生端）實測這次的 trickle ICE 修正版，
-  確認畫面能顯示。之後才是原訂的 iPad Safari 專項驗證。
+- 接著發現：trickle ICE 修好後連線成功，但畫面黑屏。原因是老師端 track 轉發完全沒有
+  請求關鍵影格（PLI），瀏覽器編碼器不會主動送出 I-frame，學生端 decoder 永遠沒東西可畫。
+  已在 `internal/signal/signal.go` HostHandler 的 OnTrack 內加上每 3 秒送一次
+  PLI（`rtcp.PictureLossIndication`）的 goroutine，Phase 1 先用定期送出簡化實作
+  （順便可從封包遺失中恢復），Phase 2 SFU 再改成精準的 on-join 觸發。
+- 下一步：使用者用電腦（老師端）+ 手機/平板（學生端）實測這次的修正版，確認畫面能顯示。
+  **注意：目前的成功驗證是用 Android 手機，Phase 1 真正的架構閘門是 iPad Safari
+  在自簽憑證下的表現，這項還沒打勾，Android 成功不能取代它。**
 - 卡住的地方：無，等待使用者實測回報。
 
 ## Phase 0 — 專案骨架（已完成）

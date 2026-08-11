@@ -15,8 +15,10 @@ import (
 	"log"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -110,6 +112,22 @@ func (h *Hub) HostHandler(w http.ResponseWriter, r *http.Request) {
 		h.mu.Lock()
 		h.teacherTrack = local
 		h.mu.Unlock()
+
+		// 定期送出 PLI（Picture Loss Indication），要求老師端編碼器送出關鍵影格。
+		// 沒有這個，瀏覽器編碼器在沒被要求前不會主動送關鍵幀，學生端會永遠黑畫面
+		// （SPEC.md §5 "PLI on join"；Phase 1 先用定期送出簡化實作，
+		// 順便也能從封包遺失中恢復，Phase 2 SFU 再改成精準的 on-join 觸發）。
+		go func() {
+			ticker := time.NewTicker(3 * time.Second)
+			defer ticker.Stop()
+			for range ticker.C {
+				if err := pc.WriteRTCP([]rtcp.Packet{
+					&rtcp.PictureLossIndication{MediaSSRC: uint32(remote.SSRC())},
+				}); err != nil {
+					return
+				}
+			}
+		}()
 
 		buf := make([]byte, 1500)
 		for {
