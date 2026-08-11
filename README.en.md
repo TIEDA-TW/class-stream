@@ -46,8 +46,8 @@ On first run you may see Windows SmartScreen, macOS Gatekeeper, or a browser "no
 Requires [Go 1.21+](https://go.dev/dl/).
 
 ```bash
-git clone https://github.com/<org>/<repo>.git
-cd <repo>
+git clone https://github.com/TIEDA-TW/class-stream.git
+cd class-stream
 go run .
 ```
 
