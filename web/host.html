@@ -66,6 +66,15 @@ document.getElementById('startBtn').onclick = async () => {
     params.encodings[0].maxFramerate = 24;
     await sender.setParameters(params);
 
+    pc.onicecandidate = (evt) => {
+      if (evt.candidate) {
+        ws.send(JSON.stringify({ type: 'candidate', data: evt.candidate.toJSON() }));
+      }
+    };
+    pc.oniceconnectionstatechange = () => {
+      console.log('host ICE state:', pc.iceConnectionState);
+    };
+
     ws.onopen = async () => {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
@@ -78,6 +87,8 @@ document.getElementById('startBtn').onclick = async () => {
       if (msg.type === 'answer') {
         await pc.setRemoteDescription(msg.data);
         statusEl.textContent = '廣播中';
+      } else if (msg.type === 'candidate') {
+        await pc.addIceCandidate(msg.data);
       }
     };
 

@@ -6,9 +6,16 @@
 ## 目前狀態
 
 - 日期：2026-08-11
-- 剛完成：專案骨架建立（SPEC.md / CLAUDE.md / AGENTS.md / PROGRESS.md / go.mod / 目錄結構）、Go 1.26.5 已透過 winget 安裝完成。
-- 下一步：實作第一階段風險驗證程式（見下方 Phase 1），需要使用者以實體 iPad 測試自簽憑證下 Safari 是否能播放 WebRTC。
-- 卡住的地方：無。
+- 剛完成：修正 Phase 1 的關鍵 bug — 老師端與學生端建立 offer/answer 後直接送出 SDP，
+  沒有做 trickle ICE（即時交換 ICE candidate），導致雙方永遠連不上 WebRTC media
+  connection（WebSocket 本身連線正常，但畫面連不上，前端顯示「連線中斷，3秒後重試」）。
+  已在 `internal/signal/signal.go`、`web/host.html`、`web/viewer.html` 三處補上
+  `OnICECandidate`/`onicecandidate` 即時送出、`AddICECandidate`/`addIceCandidate` 即時加入。
+  另外也排查並解決了 Windows 防火牆規則只允許「公用網路」、電腦切到「私人網路」後規則
+  對不上導致連線逾時的問題（使用者已手動在「允許應用程式通過防火牆」勾選私人）。
+- 下一步：使用者用電腦（老師端）+ 手機/iPad（學生端）實測這次的 trickle ICE 修正版，
+  確認畫面能顯示。之後才是原訂的 iPad Safari 專項驗證。
+- 卡住的地方：無，等待使用者實測回報。
 
 ## Phase 0 — 專案骨架（已完成）
 

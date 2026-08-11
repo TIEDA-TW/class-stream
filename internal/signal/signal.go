@@ -87,6 +87,20 @@ func (h *Hub) HostHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer pc.Close()
 
+	var wsMu sync.Mutex
+	pc.OnICECandidate(func(c *webrtc.ICECandidate) {
+		if c == nil {
+			return
+		}
+		candJSON, _ := json.Marshal(c.ToJSON())
+		wsMu.Lock()
+		conn.WriteJSON(message{Type: "candidate", Data: candJSON})
+		wsMu.Unlock()
+	})
+	pc.OnICEConnectionStateChange(func(s webrtc.ICEConnectionState) {
+		log.Println("host ICE state:", s)
+	})
+
 	pc.OnTrack(func(remote *webrtc.TrackRemote, receiver *webrtc.RTPReceiver) {
 		local, err := webrtc.NewTrackLocalStaticRTP(remote.Codec().RTPCodecCapability, "screen", "teacher")
 		if err != nil {
@@ -109,7 +123,7 @@ func (h *Hub) HostHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	})
 
-	runSignaling(conn, pc)
+	runSignaling(conn, pc, &wsMu)
 }
 
 // ViewerHandler 處理學生端的 WebSocket 信令連線：建立 PeerConnection、
@@ -147,6 +161,20 @@ func (h *Hub) ViewerHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer pc.Close()
 
+	var wsMu sync.Mutex
+	pc.OnICECandidate(func(c *webrtc.ICECandidate) {
+		if c == nil {
+			return
+		}
+		candJSON, _ := json.Marshal(c.ToJSON())
+		wsMu.Lock()
+		conn.WriteJSON(message{Type: "candidate", Data: candJSON})
+		wsMu.Unlock()
+	})
+	pc.OnICEConnectionStateChange(func(s webrtc.ICEConnectionState) {
+		log.Println("viewer ICE state:", s)
+	})
+
 	if _, err := pc.AddTrack(track); err != nil {
 		log.Println("add track error:", err)
 		return
@@ -163,7 +191,10 @@ func (h *Hub) ViewerHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	offerJSON, _ := json.Marshal(offer)
-	if err := conn.WriteJSON(message{Type: "offer", Data: offerJSON}); err != nil {
+	wsMu.Lock()
+	err = conn.WriteJSON(message{Type: "offer", Data: offerJSON})
+	wsMu.Unlock()
+	if err != nil {
 		return
 	}
 
@@ -172,7 +203,8 @@ func (h *Hub) ViewerHandler(w http.ResponseWriter, r *http.Request) {
 		if err := conn.ReadJSON(&msg); err != nil {
 			return
 		}
-		if msg.Type == "answer" {
+		switch msg.Type {
+		case "answer":
 			var answer webrtc.SessionDescription
 			if err := json.Unmarshal(msg.Data, &answer); err != nil {
 				log.Println("answer unmarshal error:", err)
@@ -181,12 +213,22 @@ func (h *Hub) ViewerHandler(w http.ResponseWriter, r *http.Request) {
 			if err := pc.SetRemoteDescription(answer); err != nil {
 				log.Println("set remote description error:", err)
 			}
+		case "candidate":
+			var cand webrtc.ICECandidateInit
+			if err := json.Unmarshal(msg.Data, &cand); err != nil {
+				log.Println("candidate unmarshal error:", err)
+				continue
+			}
+			if err := pc.AddICECandidate(cand); err != nil {
+				log.Println("add ice candidate error:", err)
+			}
 		}
 	}
 }
 
 // runSignaling 處理老師端 offer/answer 交換的通用迴圈。
-func runSignaling(conn *websocket.Conn, pc *webrtc.PeerConnection) {
+// wsMu 與 OnICECandidate callback 共用，避免併發寫入同一個 WebSocket 連線。
+func runSignaling(conn *websocket.Conn, pc *webrtc.PeerConnection, wsMu *sync.Mutex) {
 	for {
 		var msg message
 		if err := conn.ReadJSON(&msg); err != nil {
@@ -213,7 +255,18 @@ func runSignaling(conn *websocket.Conn, pc *webrtc.PeerConnection) {
 				continue
 			}
 			answerJSON, _ := json.Marshal(answer)
+			wsMu.Lock()
 			conn.WriteJSON(message{Type: "answer", Data: answerJSON})
+			wsMu.Unlock()
+		case "candidate":
+			var cand webrtc.ICECandidateInit
+			if err := json.Unmarshal(msg.Data, &cand); err != nil {
+				log.Println("candidate unmarshal error:", err)
+				continue
+			}
+			if err := pc.AddICECandidate(cand); err != nil {
+				log.Println("add ice candidate error:", err)
+			}
 		}
 	}
 }

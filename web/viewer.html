@@ -30,6 +30,14 @@ async function connect() {
     statusEl.textContent = '已連線';
     setTimeout(() => { statusEl.style.display = 'none'; }, 2000);
   };
+  pc.onicecandidate = (evt) => {
+    if (evt.candidate) {
+      ws.send(JSON.stringify({ type: 'candidate', data: evt.candidate.toJSON() }));
+    }
+  };
+  pc.oniceconnectionstatechange = () => {
+    console.log('viewer ICE state:', pc.iceConnectionState);
+  };
 
   ws.onmessage = async (evt) => {
     const msg = JSON.parse(evt.data);
@@ -38,6 +46,8 @@ async function connect() {
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       ws.send(JSON.stringify({ type: 'answer', data: answer }));
+    } else if (msg.type === 'candidate') {
+      await pc.addIceCandidate(msg.data);
     } else if (msg.type === 'error') {
       statusEl.textContent = '尚未開播，請稍候再試: ' + msg.data;
     }
