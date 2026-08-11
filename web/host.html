@@ -86,7 +86,6 @@ async function pollStats() {
 }
 pollStats();
 setInterval(pollStats, 3000);
-});
 
 function cleanupBroadcast(statusKey) {
   if (currentStream) currentStream.getTracks().forEach(tr => tr.stop());
