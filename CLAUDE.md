@@ -18,8 +18,8 @@
 ## 慣例
 
 - 每完成 `PROGRESS.md` 中一個 checkbox 就 commit，訊息標明對應 Phase
-- 目前處於 **Phase 1（風險驗證）**，尚未進入正式 SFU 開發，見 PROGRESS.md
-- 使用 codebase-memory MCP 前，先確認已有程式碼可供索引（Phase 1 完成後再索引）
+- 目前處於 **Phase 2（SFU 多人扇出）**，程式邏輯完成但尚待多裝置實機驗證，見 PROGRESS.md
+- 使用 codebase-memory MCP 前，先確認已有程式碼可供索引（已有程式碼，可索引）
 
 ## 常用指令
 

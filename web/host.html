@@ -45,6 +45,7 @@
 
   <button id="startBtn" data-i18n="startBtn"></button>
   <button id="stopBtn" data-i18n="stopBtn" style="display:none;"></button>
+  <div id="viewerCount" style="margin-top:0.8rem; font-size:1rem; color:#aaa;"></div>
   <div id="status" data-i18n="statusIdle"></div>
   <video id="preview" autoplay muted playsinline></video>
 
@@ -73,6 +74,18 @@ fetch('/api/classroom-label').then(r => r.json()).then(info => {
 });
 labelInput.addEventListener('change', () => {
   fetch('/api/classroom-label', { method: 'POST', body: labelInput.value });
+});
+
+const viewerCountEl = document.getElementById('viewerCount');
+async function pollStats() {
+  try {
+    const r = await fetch('/api/stats');
+    const info = await r.json();
+    viewerCountEl.textContent = t('viewerCount') + info.viewerCount;
+  } catch (e) { /* 忽略單次輪詢失敗 */ }
+}
+pollStats();
+setInterval(pollStats, 3000);
 });
 
 function cleanupBroadcast(statusKey) {

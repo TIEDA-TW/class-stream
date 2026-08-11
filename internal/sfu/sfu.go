@@ -1,14 +1,12 @@
-// Package signal 提供 Phase 1 最小可行的 WebSocket 信令與單一轉發邏輯。
+// Package sfu 提供 Phase 2 的多學生扇出：老師端單一上行 track，
+// 透過 Pion 的 TrackLocalStaticRTP（本身即支援多消費者）扇出給任意數量的學生
+// PeerConnection。老師端讀取/轉發迴圈沿用 Phase 1 的實作不變；本檔新增的是
+// 學生連線登記表與生命週期管理（PROGRESS.md Phase 2）。
 //
-// Phase 1 的目的只有一個：證明 iOS Safari 能在自簽憑證下播放本地 WebRTC 畫面，
-// 且文字清晰可辨（見 PROGRESS.md Phase 1、SPEC.md §8）。
-// 因此這裡刻意先只支援「一位老師 + 一位學生」的直接轉發，尚未實作多人 SFU 扇出
-// （那是 Phase 2 的範圍，見 SPEC.md §7 internal/sfu/sfu.go）。
-//
-// 硬性約束（SPEC.md §2、§5）在這個最小版本裡已經套用：
+// 硬性約束（SPEC.md §2、§5）：
 //   - ICEServers 留空（不使用 STUN/TURN）
 //   - SDP 只保留 H.264
-package signal
+package sfu
 
 import (
 	"encoding/json"
@@ -17,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v4"
@@ -55,14 +54,28 @@ func noSTUNConfig() webrtc.Configuration {
 	return webrtc.Configuration{ICEServers: []webrtc.ICEServer{}}
 }
 
-// Hub 是 Phase 1 的最小轉發中樞：老師的 track 直接轉送給目前唯一連線的學生。
+type viewerConn struct {
+	pc   *webrtc.PeerConnection
+	conn *websocket.Conn
+}
+
+// Hub 是廣播中樞：老師的 track 扇出給任意數量的學生 PeerConnection。
 type Hub struct {
-	mu           sync.Mutex
-	teacherTrack *webrtc.TrackLocalStaticRTP
+	mu      sync.RWMutex
+	track   *webrtc.TrackLocalStaticRTP
+	hostPLI func() // 送 PLI 給目前的老師端 PeerConnection，學生加入時呼叫
+	viewers map[string]*viewerConn
 }
 
 func NewHub() *Hub {
-	return &Hub{}
+	return &Hub{viewers: make(map[string]*viewerConn)}
+}
+
+// ViewerCount 回傳目前連線的學生數，供老師頁顯示（PROGRESS.md Phase 3 待辦項）。
+func (h *Hub) ViewerCount() int {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.viewers)
 }
 
 // HostHandler 處理老師端的 WebSocket 信令連線：接收 offer、建立 answer，
@@ -88,13 +101,7 @@ func (h *Hub) HostHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer pc.Close()
-	defer func() {
-		// 老師端連線結束（含主動結束廣播、關閉分頁、網路中斷）時清除 teacherTrack，
-		// 避免新加入的學生連到一條已經沒有人在餵資料的死 track。
-		h.mu.Lock()
-		h.teacherTrack = nil
-		h.mu.Unlock()
-	}()
+	defer h.onHostDisconnect()
 
 	var wsMu sync.Mutex
 	pc.OnICECandidate(func(c *webrtc.ICECandidate) {
@@ -116,16 +123,24 @@ func (h *Hub) HostHandler(w http.ResponseWriter, r *http.Request) {
 			log.Println("local track error:", err)
 			return
 		}
+
+		sendPLI := func() {
+			pc.WriteRTCP([]rtcp.Packet{
+				&rtcp.PictureLossIndication{MediaSSRC: uint32(remote.SSRC())},
+			})
+		}
+
 		h.mu.Lock()
-		h.teacherTrack = local
+		h.track = local
+		h.hostPLI = sendPLI
 		h.mu.Unlock()
 
-		// 定期送出 PLI（Picture Loss Indication），要求老師端編碼器送出關鍵影格。
-		// 沒有這個，瀏覽器編碼器在沒被要求前不會主動送關鍵幀，學生端會永遠黑畫面
-		// （SPEC.md §5 "PLI on join"；Phase 1 先用定期送出簡化實作，
-		// 順便也能從封包遺失中恢復，Phase 2 SFU 再改成精準的 on-join 觸發）。
+		// 定期送出 PLI 作為封包遺失的復原手段（見 SPEC.md §5 "PLI on join"）。
+		// 精準的「學生加入當下」PLI 由 ViewerHandler 呼叫 h.hostPLI() 觸發，
+		// 這裡的定期版本頻率放寬到 10 秒，避免多學生情境下頻繁大型關鍵幀
+		// 疊加造成不必要的頻寬尖峰（SPEC.md §2.8 碼率上限）。
 		go func() {
-			ticker := time.NewTicker(3 * time.Second)
+			ticker := time.NewTicker(10 * time.Second)
 			defer ticker.Stop()
 			for range ticker.C {
 				if err := pc.WriteRTCP([]rtcp.Packet{
@@ -151,11 +166,29 @@ func (h *Hub) HostHandler(w http.ResponseWriter, r *http.Request) {
 	runSignaling(conn, pc, &wsMu)
 }
 
+// onHostDisconnect 在老師端連線結束時（主動結束廣播、關閉分頁、網路中斷）
+// 清除目前的 track，並中斷所有現有學生連線。學生端 viewer.html 已內建
+// 3 秒自動重連機制，斷線後會在老師重新開播時自動接上新的 track
+// （Phase 2 選擇「斷線讓學生自動重連」而非 ReplaceTrack，見設計討論）。
+func (h *Hub) onHostDisconnect() {
+	h.mu.Lock()
+	h.track = nil
+	h.hostPLI = nil
+	viewers := make([]*viewerConn, 0, len(h.viewers))
+	for _, v := range h.viewers {
+		viewers = append(viewers, v)
+	}
+	h.mu.Unlock()
+
+	for _, v := range viewers {
+		v.pc.Close()
+		v.conn.Close()
+	}
+}
+
 // ViewerHandler 處理學生端的 WebSocket 信令連線：建立 PeerConnection、
-// 把目前的老師畫面 track 加進去、送出 offer 給學生。
-// PLI on join（SPEC.md §5）：學生加入時向老師端請求關鍵影格，
-// 這裡先用最簡單的方式 —— 每次有新學生加入就對 teacherTrack 標記需要關鍵影格。
-// 完整的 PLI RTCP 回送邏輯在 Phase 2 SFU 中實作。
+// 把目前的老師畫面 track 加進去、送出 offer 給學生，並登記進 Hub 供
+// 統計與老師斷線時的清理使用。
 func (h *Hub) ViewerHandler(w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -164,9 +197,10 @@ func (h *Hub) ViewerHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 
-	h.mu.Lock()
-	track := h.teacherTrack
-	h.mu.Unlock()
+	h.mu.RLock()
+	track := h.track
+	hostPLI := h.hostPLI
+	h.mu.RUnlock()
 	if track == nil {
 		conn.WriteJSON(message{Type: "error", Data: json.RawMessage(`"teacher not broadcasting yet"`)})
 		return
@@ -186,6 +220,16 @@ func (h *Hub) ViewerHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer pc.Close()
 
+	id := uuid.NewString()
+	h.mu.Lock()
+	h.viewers[id] = &viewerConn{pc: pc, conn: conn}
+	h.mu.Unlock()
+	defer func() {
+		h.mu.Lock()
+		delete(h.viewers, id)
+		h.mu.Unlock()
+	}()
+
 	var wsMu sync.Mutex
 	pc.OnICECandidate(func(c *webrtc.ICECandidate) {
 		if c == nil {
@@ -197,7 +241,12 @@ func (h *Hub) ViewerHandler(w http.ResponseWriter, r *http.Request) {
 		wsMu.Unlock()
 	})
 	pc.OnICEConnectionStateChange(func(s webrtc.ICEConnectionState) {
-		log.Println("viewer ICE state:", s)
+		log.Println("viewer", id, "ICE state:", s)
+		// 學生加入且 ICE 連線建立後，向老師端請求一次關鍵影格，
+		// 讓新加入者能立刻看到畫面而不用等待下一次定期 PLI（SPEC.md §5 "PLI on join"）。
+		if s == webrtc.ICEConnectionStateConnected && hostPLI != nil {
+			go hostPLI()
+		}
 	})
 
 	if _, err := pc.AddTrack(track); err != nil {

@@ -8,18 +8,20 @@
 - 日期：2026-08-11
 - **Phase 1 架構閘門已通過。** 實機測試 iPad Safari、Windows 筆電 Chrome、Android
   Chrome 三個平台，畫面皆能正常顯示（過程中修正了三個 bug，見下方除錯記錄）。
-- 目前系統只支援「一位老師 + 一位學生」（Hub 只存單一 teacherTrack），尚未支援多學生
-  同時觀看，這是 Phase 2 的範圍。
-- 下一步：先做三項 Phase 3 UI 優化（停止廣播、操作說明頁、中英文切換，見下方待辦），
-  接著進入 Phase 2 SFU 多人扇出。
-- 卡住的地方：無。
+- 已完成 Phase 3 的三項 UI 優化（停止廣播、操作說明頁、中英文切換）、開源授權
+  （LICENSE/NOTICE.md）、多教室標籤功能。
+- **Phase 2 SFU 多人扇出程式邏輯已完成並 build 通過**，原 `internal/signal` 已改寫為
+  `internal/sfu`（Hub 改用 `map[string]*viewerConn` 登記多學生），main.go 同步更新
+  import 與新增 `/api/stats`。**尚未實機測試多學生同時觀看**，這是接下來第一件事。
+- 卡住的地方：無，等待使用者用多裝置實測 Phase 2。
 
 ### 除錯記錄（Phase 1 過程中修正的 bug，供未來參考）
 
 1. **Trickle ICE 缺失** — offer/answer 建立後直接送出 SDP，未交換 ICE candidate，
    WebSocket 訊令正常但 media connection 永遠連不上（症狀：學生端一直「連線中斷，
-   3秒後重試」）。修正：`internal/signal/signal.go`、`host.html`、`viewer.html`
-   三處加上 `OnICECandidate`/`onicecandidate` 即時送出與接收。
+   3秒後重試」）。修正：當時的 `internal/signal/signal.go`（Phase 2 已改寫並移至
+   `internal/sfu/sfu.go`）、`host.html`、`viewer.html` 三處加上
+   `OnICECandidate`/`onicecandidate` 即時送出與接收。
 2. **Windows 防火牆網路設定檔不符** — 防火牆規則只允許「公用網路」，但電腦網路設定檔
    是「私人網路」，規則對不上導致連線逾時。解法：在「允許應用程式通過防火牆」內為
    broadcaster.exe 額外勾選「私人」。
@@ -60,11 +62,23 @@
 
 ## Phase 2 — SFU 核心（Phase 1 通過後才開始）
 
-- [ ] `internal/sfu/sfu.go` — Pion PeerConnection 管理
-- [ ] 單一上行 track 扇出至多個下行 PeerConnection
-- [ ] PLI on join（新學生加入時向老師端請求關鍵影格）
-- [ ] ICEServers 留空設定（SPEC.md §2.2）
-- [ ] SDP codec 過濾，只保留 H.264
+- [x] `internal/sfu/sfu.go` — 取代原本 Phase 1 的 `internal/signal`（一對一），
+      Hub 改為 `map[string]*viewerConn` 登記所有學生連線
+- [x] 單一上行 track 扇出至多個下行 PeerConnection（`TrackLocalStaticRTP` 本身支援
+      多消費者，老師端讀取/轉發迴圈不需改動，只需對同一個 track 呼叫多次 `AddTrack`）
+- [x] PLI on join：學生 ICE 連線達到 `Connected` 狀態時觸發一次 `hostPLI()`；另保留
+      10 秒定期 PLI 作為封包遺失的復原手段（比 Phase 1 的 3 秒放寬，避免多學生情境
+      下關鍵幀頻繁疊加吃掉頻寬）
+- [x] ICEServers 留空設定（SPEC.md §2.2，沿用 Phase 1）
+- [x] SDP codec 過濾，只保留 H.264（沿用 Phase 1）
+- [x] 老師斷線清理：`onHostDisconnect()` 清空 track 並主動關閉所有學生連線，
+      學生端既有的 3 秒自動重連機制會在老師重新開播時自動接上新 track
+      （選擇「斷線讓學生重連」而非 `ReplaceTrack`，因為前者已測試過且更簡單）
+- [x] `/api/stats` 回傳 `viewerCount`，host.html 每 3 秒輪詢並顯示「目前連線學生數」
+
+**尚未實機驗證：** 多學生同時觀看（目前僅程式邏輯完成與 build 通過，需要使用者
+用電腦多分頁 + 手機 + iPad 同時連線測試，確認扇出、老師斷線重連、學生離開後
+`viewerCount` 正確歸零）。20 台的正式負載測試仍屬 Phase 5 範疇。
 
 ## Phase 3 — 前端頁面
 

@@ -1,7 +1,7 @@
-// 3D Code-Broadcaster — Phase 1 風險驗證程式。
+// 3D Code-Broadcaster — 兒童程式教室無線畫面廣播系統。
 //
-// 目的（見 PROGRESS.md Phase 1、SPEC.md §8）：證明 iOS Safari 能在自簽憑證下
-// 播放本地 WebRTC 畫面，且程式碼文字清晰可辨。尚未實作多學生 SFU 扇出（Phase 2）。
+// Phase 2：老師端單一上行畫面，透過 internal/sfu 扇出給任意數量的學生同時觀看
+// （SPEC.md §7、PROGRESS.md Phase 2）。
 //
 // 使用方式：
 //
@@ -26,7 +26,7 @@ import (
 	"runtime"
 
 	"classroom-broadcaster/internal/certgen"
-	"classroom-broadcaster/internal/signal"
+	"classroom-broadcaster/internal/sfu"
 
 	qrcode "github.com/skip2/go-qrcode"
 )
@@ -46,7 +46,7 @@ func main() {
 		log.Fatalf("憑證產生失敗: %v", err)
 	}
 
-	hub := signal.NewHub()
+	hub := sfu.NewHub()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -102,6 +102,11 @@ func main() {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
 	})
+	// /api/stats 供老師頁顯示目前連線學生數（PROGRESS.md Phase 3 待辦項）。
+	mux.HandleFunc("/api/stats", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]int{"viewerCount": hub.ViewerCount()})
+	})
 	mux.HandleFunc("/qrcode.png", func(w http.ResponseWriter, r *http.Request) {
 		png, err := qrcode.Encode(viewerURL, qrcode.Medium, 320)
 		if err != nil {
@@ -113,7 +118,7 @@ func main() {
 	})
 
 	fmt.Println("========================================")
-	fmt.Println(" 3D Code-Broadcaster — Phase 1 驗證版")
+	fmt.Println(" 3D Code-Broadcaster")
 	fmt.Println("========================================")
 	fmt.Printf(" 老師端網址（自動開啟）: %s\n", hostURL)
 	fmt.Printf(" 學生端網址（請學生輸入）: %s\n", viewerURL)

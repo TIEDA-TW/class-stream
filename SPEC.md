@@ -95,11 +95,15 @@ await sender.setParameters(params);
 ## 7. 目錄結構
 
 ```
-/main.go                  程式進入點：啟動 HTTPS 伺服器、產生憑證、開啟瀏覽器
-/internal/sfu/sfu.go      Pion PeerConnection 管理、track 扇出、PLI 處理
-/internal/webserver/      HTTP/WS handler、信令、embed 靜態資源
-/web/host.html            教師頁：QR Code、開始廣播按鈕、學生清單
-/web/viewer.html          學生頁：全螢幕 video、自動重連
+/main.go                  程式進入點：啟動 HTTPS 伺服器、產生憑證、開啟瀏覽器、
+                           所有 HTTP route 註冊（含 /api/* 與靜態頁面）
+/internal/certgen/        自簽憑證產生
+/internal/sfu/sfu.go      Hub：Pion PeerConnection 管理、單一 track 扇出給多學生、
+                           PLI 處理（on-join + 定期）、WebSocket 信令
+/web/host.html            教師頁：QR Code、開始/結束廣播、教室標籤、連線學生數、說明頁連結
+/web/viewer.html          學生頁：全螢幕 video、自動重連、教室標籤徽章
+/web/help.html            操作說明頁（各瀏覽器憑證信任步驟、防火牆、疑難排解）
+/web/lang.js              極簡中英文切換
 /PROGRESS.md              開發進度追蹤（見該檔案，任何 agent 接手前先讀）
 /CLAUDE.md                給 Claude Code 的專案摘要與慣例
 /AGENTS.md                給 Codex 的專案摘要（指向本檔與 CLAUDE.md）
