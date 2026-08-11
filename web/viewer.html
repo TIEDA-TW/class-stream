@@ -7,11 +7,24 @@
 <style>
   html, body { margin:0; padding:0; background:#000; height:100%; overflow:hidden; }
   video { width:100%; height:100%; object-fit:contain; background:#000; }
-  #status { position:fixed; top:0; left:0; right:0; padding:0.5rem; background:rgba(0,0,0,0.6);
-            color:#fff; font-family:sans-serif; font-size:0.9rem; text-align:center; z-index: 2; }
-  #classroomBadge { position:fixed; top:0; left:0; right:0; padding:0.3rem; background:#c93;
-                     color:#000; font-family:sans-serif; font-size:0.85rem; text-align:center;
-                     font-weight:bold; z-index: 3; display:none; }
+  #status {
+    position:fixed; top:0; left:0; right:0; padding:0.6rem;
+    background: rgba(13,15,18,0.82); backdrop-filter: blur(4px);
+    color:#e8eaed; font-family: -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+    font-size:0.9rem; text-align:center; z-index: 2;
+    display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+    transition: opacity 0.3s ease;
+  }
+  #status.connected-flash::before {
+    content: ""; width: 7px; height: 7px; border-radius: 50%; background: #35d07f; flex-shrink: 0;
+  }
+  #classroomBadge {
+    position:fixed; top:0; left:0; right:0; padding:0.35rem;
+    background: linear-gradient(180deg, #f0a63a, #d68a1e);
+    color:#1a1200; font-family: -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+    font-size:0.85rem; text-align:center; font-weight:700; letter-spacing: 0.02em;
+    z-index: 3; display:none;
+  }
 </style>
 </head>
 <body>
@@ -47,6 +60,7 @@ async function connect() {
       video.onclick = () => video.play();
     });
     statusEl.textContent = t('connected');
+    statusEl.classList.add('connected-flash');
     setTimeout(() => { statusEl.style.display = 'none'; }, 2000);
   };
   pc.onicecandidate = (evt) => {

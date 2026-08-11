@@ -2,29 +2,107 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>3D Code-Broadcaster</title>
 <style>
-  body { font-family: sans-serif; text-align: center; padding: 2rem; background:#111; color:#eee; }
-  button { font-size: 1.5rem; padding: 1rem 2rem; border-radius: 8px; border:none; cursor:pointer; }
-  #startBtn { background:#2d7; color:#000; }
-  #stopBtn { background:#d43; color:#fff; }
-  #status { margin-top: 1rem; font-size: 1.1rem; color:#8f8; }
-  video { margin-top: 1rem; max-width: 480px; border: 2px solid #444; }
-  #joinBox { margin: 1.5rem auto; padding: 1rem; max-width: 420px; background:#1b1b1b; border-radius: 12px; }
-  #joinBox img { display:block; margin: 0.5rem auto; background:#fff; padding: 8px; border-radius: 8px; }
-  #joinBox a { color:#8cf; word-break: break-all; }
-  #classroomLabel { font-size: 1rem; padding: 0.4rem 0.6rem; border-radius: 6px; border:1px solid #444;
-                     background:#1b1b1b; color:#eee; width: 220px; text-align:center; }
-  .topbar { display:flex; justify-content:space-between; align-items:center; max-width: 640px; margin: 0 auto 1rem; }
-  .topbar button { font-size: 0.9rem; padding: 0.3rem 0.7rem; background:#222; color:#eee; border:1px solid #444; border-radius:6px; }
-  #helpLink { color:#8cf; text-decoration:none; font-size: 0.95rem; }
-  footer { margin-top: 3rem; font-size: 0.75rem; color:#666; }
+  :root {
+    --bg: #0d0f12;
+    --panel: #16191d;
+    --panel-2: #1c2026;
+    --border: #2a2f36;
+    --text: #e8eaed;
+    --text-dim: #9aa1ab;
+    --accent: #6cb8ff;
+    --green: #35d07f;
+    --green-dark: #1f8c53;
+    --red: #e05252;
+    --red-dark: #b93c3c;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+    text-align: center; padding: 1.6rem 1.2rem 3rem; background: var(--bg); color: var(--text);
+    max-width: 720px; margin: 0 auto;
+  }
+  h1 { font-size: 1.5rem; margin: 0.4rem 0 0.5rem; }
+  p { color: var(--text-dim); font-size: 0.95rem; margin: 0 auto 1.2rem; max-width: 520px; }
+
+  button {
+    font-size: 1.2rem; padding: 0.85rem 2.2rem; border-radius: 10px; border: none;
+    cursor: pointer; font-weight: 600; transition: transform 0.1s ease, filter 0.15s ease;
+  }
+  button:hover { filter: brightness(1.08); }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; filter: none; transform: none; }
+  #startBtn { background: linear-gradient(180deg, var(--green), var(--green-dark)); color: #04150c; }
+  #stopBtn { background: linear-gradient(180deg, var(--red), var(--red-dark)); color: #fff; }
+
+  #status {
+    margin-top: 1rem; font-size: 1rem; color: var(--text-dim);
+    display: inline-flex; align-items: center; gap: 0.5rem;
+  }
+  #status.live { color: var(--green); }
+  #status.live::before {
+    content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--green);
+    box-shadow: 0 0 0 0 rgba(53,208,127,0.6); animation: pulse 1.6s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(53,208,127,0.55); }
+    70% { box-shadow: 0 0 0 8px rgba(53,208,127,0); }
+    100% { box-shadow: 0 0 0 0 rgba(53,208,127,0); }
+  }
+
+  video {
+    margin-top: 1.2rem; max-width: 100%; width: 480px; border-radius: var(--radius);
+    border: 1px solid var(--border); background: #000; display: none;
+  }
+  video.active { display: inline-block; }
+
+  #classroomLabel {
+    font-size: 0.95rem; padding: 0.55rem 0.8rem; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text); width: 260px; text-align: center;
+    transition: border-color 0.15s ease;
+  }
+  #classroomLabel:focus { outline: none; border-color: var(--accent); }
+
+  #joinBox {
+    margin: 1.4rem auto; padding: 1.2rem; max-width: 320px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: var(--radius);
+  }
+  #joinBox > div:first-child { font-size: 0.92rem; color: var(--text-dim); margin-bottom: 0.6rem; }
+  #joinBox img { display: block; margin: 0.3rem auto; background: #fff; padding: 10px; border-radius: 10px; }
+  #joinBox a { color: var(--accent); word-break: break-all; font-size: 0.85rem; text-decoration: none; }
+  #joinBox a:hover { text-decoration: underline; }
+
+  .topbar {
+    display: flex; justify-content: space-between; align-items: center;
+    max-width: 640px; margin: 0 auto 1.4rem; gap: 0.6rem; flex-wrap: wrap;
+  }
+  .topbar .lang-group { display: flex; gap: 0.4rem; }
+  .topbar button {
+    font-size: 0.85rem; padding: 0.4rem 0.85rem; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; font-weight: 500;
+  }
+  #helpLink {
+    color: var(--accent); text-decoration: none; font-size: 0.92rem;
+    padding: 0.4rem 0; border-bottom: 1px solid transparent;
+  }
+  #helpLink:hover { border-bottom-color: var(--accent); }
+
+  #viewerCount {
+    margin-top: 0.7rem; font-size: 0.92rem; color: var(--text-dim);
+    display: inline-block; background: var(--panel-2); padding: 0.3rem 0.9rem;
+    border-radius: 999px; border: 1px solid var(--border);
+  }
+
+  footer { margin-top: 3rem; font-size: 0.75rem; color: #555; }
 </style>
 </head>
 <body>
   <div class="topbar">
     <a id="helpLink" href="/help" target="_blank" data-i18n="helpLink"></a>
-    <div>
+    <div class="lang-group">
       <button onclick="setLang('zh-Hant')">中文</button>
       <button onclick="setLang('en')">English</button>
     </div>
@@ -34,19 +112,21 @@
   <p data-i18n="hostBrowserNote"></p>
 
   <div>
-    <input id="classroomLabel" type="text" placeholder="教室名稱（例如：教室A / 王老師）" maxlength="40">
+    <input id="classroomLabel" type="text" data-i18n-placeholder="classroomLabelPlaceholder" maxlength="40">
   </div>
 
   <div id="joinBox">
     <div data-i18n="joinHint"></div>
-    <img id="qr" src="/qrcode.png" alt="QR Code" width="240" height="240">
+    <img id="qr" src="/qrcode.png" alt="QR Code" width="220" height="220">
     <a id="viewerLink" href="#" target="_blank"></a>
   </div>
 
-  <button id="startBtn" data-i18n="startBtn"></button>
-  <button id="stopBtn" data-i18n="stopBtn" style="display:none;"></button>
-  <div id="viewerCount" style="margin-top:0.8rem; font-size:1rem; color:#aaa;"></div>
-  <div id="status" data-i18n="statusIdle"></div>
+  <div>
+    <button id="startBtn" data-i18n="startBtn"></button>
+    <button id="stopBtn" data-i18n="stopBtn" style="display:none;"></button>
+  </div>
+  <div><span id="viewerCount"></span></div>
+  <div><span id="status" data-i18n="statusIdle"></span></div>
   <video id="preview" autoplay muted playsinline></video>
 
   <footer>台灣資訊教育發展協會 · Taiwan Information Education Development Association</footer>
@@ -93,7 +173,9 @@ function cleanupBroadcast(statusKey) {
   if (currentWS) currentWS.close();
   currentStream = currentPC = currentWS = null;
   preview.srcObject = null;
+  preview.classList.remove('active');
   statusEl.textContent = t(statusKey);
+  statusEl.classList.remove('live');
   startBtn.style.display = 'inline-block';
   stopBtn.style.display = 'none';
 }
@@ -109,6 +191,7 @@ startBtn.onclick = async () => {
     });
     currentStream = stream;
     preview.srcObject = stream;
+    preview.classList.add('active');
     startBtn.style.display = 'none';
     stopBtn.style.display = 'inline-block';
 
@@ -154,6 +237,7 @@ startBtn.onclick = async () => {
       if (msg.type === 'answer') {
         await pc.setRemoteDescription(msg.data);
         statusEl.textContent = t('statusBroadcasting');
+        statusEl.classList.add('live');
       } else if (msg.type === 'candidate') {
         await pc.addIceCandidate(msg.data);
       }
@@ -162,7 +246,7 @@ startBtn.onclick = async () => {
     // 老師直接點瀏覽器原生分享列的「停止分享」時也要走同一套清理流程
     track.onended = () => cleanupBroadcast('statusStopped');
   } catch (err) {
-    statusEl.textContent = '錯誤: ' + err.message;
+    statusEl.textContent = t('errorPrefix') + err.message;
     console.error(err);
   }
 };

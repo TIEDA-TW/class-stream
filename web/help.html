@@ -3,20 +3,58 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>使用說明</title>
+<title>使用說明 · 3D Code-Broadcaster</title>
 <style>
-  body { font-family: sans-serif; max-width: 720px; margin: 0 auto; padding: 2rem 1.5rem;
-         background:#111; color:#eee; line-height: 1.7; }
-  h1 { font-size: 1.6rem; }
-  h2 { font-size: 1.2rem; color:#8cf; margin-top: 2rem; border-bottom: 1px solid #333; padding-bottom: 0.3rem; }
-  ol, ul { padding-left: 1.4rem; }
-  li { margin-bottom: 0.5rem; }
-  code { background:#222; padding: 0.1rem 0.4rem; border-radius: 4px; }
-  .lang-switch { text-align: right; }
-  .lang-switch button { background:#222; color:#eee; border:1px solid #444; border-radius:6px;
-                         padding:0.3rem 0.8rem; cursor:pointer; margin-left:0.4rem; }
-  a.back { color:#8cf; }
-  .warn { background:#2a1f00; border:1px solid #663; border-radius:8px; padding:0.8rem 1rem; }
+  :root {
+    --bg: #0d0f12;
+    --panel: #16191d;
+    --panel-2: #1c2026;
+    --border: #2a2f36;
+    --text: #e8eaed;
+    --text-dim: #9aa1ab;
+    --accent: #6cb8ff;
+    --warn-bg: #2a2004;
+    --warn-border: #5a4a12;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+    max-width: 760px; margin: 0 auto; padding: 2rem 1.5rem 4rem;
+    background: var(--bg); color: var(--text); line-height: 1.75;
+  }
+  h1 { font-size: 1.7rem; margin-bottom: 0.3rem; }
+  h2 {
+    font-size: 1.15rem; color: var(--accent); margin-top: 2.4rem;
+    padding-bottom: 0.5rem; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+  ol, ul { padding-left: 1.3rem; margin: 0.8rem 0; }
+  li { margin-bottom: 0.7rem; }
+  code {
+    background: var(--panel-2); padding: 0.15rem 0.45rem; border-radius: 5px;
+    font-size: 0.9em; border: 1px solid var(--border);
+  }
+  .lang-switch { display: flex; justify-content: flex-end; gap: 0.4rem; margin-bottom: 1rem; }
+  .lang-switch button {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 0.4rem 0.9rem; cursor: pointer; font-size: 0.85rem;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .lang-switch button:hover { border-color: var(--accent); background: #202632; }
+  a.back {
+    color: var(--accent); text-decoration: none; font-size: 0.92rem;
+    display: inline-block; margin-bottom: 0.6rem;
+  }
+  a.back:hover { text-decoration: underline; }
+  .warn {
+    background: var(--warn-bg); border: 1px solid var(--warn-border); border-radius: var(--radius);
+    padding: 0.9rem 1.1rem; margin-bottom: 0.8rem;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 0.3rem 1.4rem 0.6rem;
+  }
 </style>
 </head>
 <body>
@@ -28,43 +66,41 @@
   <p><a class="back" href="/" data-i18n="helpBack"></a></p>
   <h1 data-i18n="helpTitle"></h1>
 
-  <h2 id="teacher-zh">老師端操作流程</h2>
-  <ol>
-    <li>雙擊執行檔（Windows：<code>broadcaster-windows-amd64.exe</code>；macOS：對應晶片版本），會自動開啟瀏覽器並顯示老師頁。</li>
-    <li><b>Windows 首次執行</b>：可能跳出藍色的「Windows 已保護您的電腦」畫面（SmartScreen），這是因為執行檔沒有付費數位簽章，屬正常現象。點「其他資訊」→「仍要執行」即可。</li>
-    <li><b>macOS 首次執行</b>：可能顯示「無法打開，因為來自不明開發者」。請在執行檔上按右鍵（或按住 Control 點擊）→「打開」→ 再次點「打開」確認即可，之後不會再出現。</li>
-    <li><b>Windows 防火牆</b>：可能跳出「Windows 安全性快訊」詢問，請勾選「私人網路」與「公用網路」後按「允許存取」。</li>
-    <li>老師頁請務必用 <b>Chrome 或 Edge</b> 開啟（Safari 桌面版不支援螢幕擷取）。</li>
-    <li>點擊「開始廣播」，選擇要分享的視窗（例如 Roblox Studio），確認分享。</li>
-    <li>老師頁會顯示 QR Code 與網址，請學生掃描或輸入網址加入。</li>
-    <li>要結束時點擊「結束廣播」，或直接點瀏覽器分享列上的「停止分享」。</li>
-  </ol>
-
-  <h2 id="student-zh">學生端連線流程</h2>
-  <ol>
-    <li>掃描老師頁顯示的 QR Code，或在瀏覽器輸入老師提供的網址（例如 <code>https://192.168.0.81:8443/viewer</code>）。</li>
-    <li>因為使用的是自行產生的安全憑證，瀏覽器會顯示「<b>不安全</b>」或「<b>您的連線不是私人連線</b>」等警告，這是<b>正常現象</b>，不代表有安全風險——因為所有連線都在教室內部網路，不會離開教室。</li>
-    <li>依照下方各瀏覽器的步驟，點選「繼續前往」即可，之後同一台設備不會再顯示警告。</li>
-  </ol>
-
-  <div class="warn">
-    <b>iOS Safari：</b> 網址列會顯示紅色「不安全」。點一下網址列的警告圖示 → 「顯示詳細資訊」→ 「造訪此網站」→ 再次確認「造訪網站」。
-  </div>
-  <br>
-  <div class="warn">
-    <b>Android Chrome：</b> 頁面顯示「你的連線不是私人連線」。點選「進階」→ 「繼續前往（不安全）」。
-  </div>
-  <br>
-  <div class="warn">
-    <b>桌面版 Chrome / Edge：</b> 網址列顯示「不安全」。點頁面上的「進階」連結 → 「繼續前往...（不安全）」。
+  <h2 data-i18n="helpTeacherHeading"></h2>
+  <div class="card">
+    <ol>
+      <li data-i18n="helpTeacherStep1"></li>
+      <li data-i18n="helpTeacherStep2"></li>
+      <li data-i18n="helpTeacherStep3"></li>
+      <li data-i18n="helpTeacherStep4"></li>
+      <li data-i18n="helpTeacherStep5"></li>
+      <li data-i18n="helpTeacherStep6"></li>
+      <li data-i18n="helpTeacherStep7"></li>
+      <li data-i18n="helpTeacherStep8"></li>
+    </ol>
   </div>
 
-  <h2 id="troubleshoot-zh">連不上怎麼辦</h2>
-  <ul>
-    <li><b>確認同一個 Wi-Fi：</b> 老師與學生的設備必須連在同一個路由器（或同一個網段）下。若教室有 Wi-Fi 訊號延伸器，請確認延伸器是「中繼模式」而非「獨立路由模式」，否則學生端會被分到不同網段而連不上。</li>
-    <li><b>Windows 防火牆：</b> 若老師電腦第一次執行時不小心按了「取消」，或只勾選了「公用網路」，可到「Windows 安全性」→「防火牆與網路保護」→「允許應用程式通過防火牆」，找到 <code>broadcaster.exe</code>，把「私人」欄位勾起來。</li>
-    <li><b>黑畫面但顯示已連線：</b> 稍等 3 秒讓系統自動請求關鍵影格；若持續黑畫面，請重新整理學生端頁面。</li>
-  </ul>
+  <h2 data-i18n="helpStudentHeading"></h2>
+  <div class="card">
+    <ol>
+      <li data-i18n="helpStudentStep1"></li>
+      <li data-i18n="helpStudentStep2"></li>
+      <li data-i18n="helpStudentStep3"></li>
+    </ol>
+  </div>
+
+  <div class="warn" data-i18n="helpWarnIOS"></div>
+  <div class="warn" data-i18n="helpWarnAndroid"></div>
+  <div class="warn" data-i18n="helpWarnDesktop"></div>
+
+  <h2 data-i18n="helpTroubleHeading"></h2>
+  <div class="card">
+    <ul>
+      <li data-i18n="helpTroubleWifi"></li>
+      <li data-i18n="helpTroubleFirewall"></li>
+      <li data-i18n="helpTroubleBlack"></li>
+    </ul>
+  </div>
 
   <script src="/lang.js"></script>
 </body>
