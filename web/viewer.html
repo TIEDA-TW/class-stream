@@ -13,7 +13,7 @@
 </head>
 <body>
   <div id="status">連線中...</div>
-  <video id="remoteVideo" autoplay playsinline></video>
+  <video id="remoteVideo" autoplay muted playsinline></video>
 
 <script>
 const statusEl = document.getElementById('status');
@@ -27,6 +27,12 @@ async function connect() {
 
   pc.ontrack = (evt) => {
     video.srcObject = evt.streams[0];
+    video.play().catch(err => {
+      // 部分瀏覽器的自動播放政策仍可能擋下播放，明確顯示出來以利排查
+      statusEl.style.display = 'block';
+      statusEl.textContent = '畫面已連線但播放被瀏覽器擋下，請點擊畫面: ' + err.message;
+      video.onclick = () => video.play();
+    });
     statusEl.textContent = '已連線';
     setTimeout(() => { statusEl.style.display = 'none'; }, 2000);
   };
