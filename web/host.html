@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title>教師端 — 開始廣播 (Phase 1 驗證版)</title>
+<style>
+  body { font-family: sans-serif; text-align: center; padding: 2rem; background:#111; color:#eee; }
+  button { font-size: 1.5rem; padding: 1rem 2rem; border-radius: 8px; border:none; background:#2d7; color:#000; cursor:pointer; }
+  #status { margin-top: 1rem; font-size: 1.1rem; color:#8f8; }
+  video { margin-top: 1rem; max-width: 480px; border: 2px solid #444; }
+</style>
+</head>
+<body>
+  <h1>老師端（Phase 1 驗證版）</h1>
+  <p>請在 <b>Chrome 或 Edge</b> 開啟此頁（Safari 不支援 getDisplayMedia 螢幕擷取）。</p>
+  <button id="startBtn">開始廣播</button>
+  <div id="status">尚未開始</div>
+  <video id="preview" autoplay muted playsinline></video>
+
+<script>
+const statusEl = document.getElementById('status');
+const preview = document.getElementById('preview');
+
+document.getElementById('startBtn').onclick = async () => {
+  try {
+    statusEl.textContent = '請求螢幕擷取權限...';
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 24 },
+      audio: false // SPEC.md: 純畫面廣播，不傳聲音
+    });
+    preview.srcObject = stream;
+
+    const track = stream.getVideoTracks()[0];
+    // SPEC.md §5: 用 'text' 而非 'detail'（VP9 已知 bug，這裡雖用 H.264 仍照規格統一設定）
+    track.contentHint = 'text';
+
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const ws = new WebSocket(`${proto}://${location.host}/ws/host`);
+
+    const pc = new RTCPeerConnection({ iceServers: [] }); // SPEC.md §2.2: 不使用 STUN/TURN
+    pc.addTrack(track, stream);
+
+    // SPEC.md §5: 頻寬吃緊時降幀率、不降解析度，避免程式碼文字糊掉
+    const sender = pc.getSenders()[0];
+    const params = sender.getParameters();
+    if (!params.encodings) params.encodings = [{}];
+    params.degradationPreference = 'maintain-resolution';
+    params.encodings[0].maxBitrate = 2_500_000;
+    params.encodings[0].maxFramerate = 24;
+    await sender.setParameters(params);
+
+    ws.onopen = async () => {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      ws.send(JSON.stringify({ type: 'offer', data: offer }));
+      statusEl.textContent = '已連線，等待學生加入...';
+    };
+
+    ws.onmessage = async (evt) => {
+      const msg = JSON.parse(evt.data);
+      if (msg.type === 'answer') {
+        await pc.setRemoteDescription(msg.data);
+        statusEl.textContent = '廣播中';
+      }
+    };
+
+    track.onended = () => { statusEl.textContent = '廣播已停止'; };
+  } catch (err) {
+    statusEl.textContent = '錯誤: ' + err.message;
+    console.error(err);
+  }
+};
+</script>
+</body>
+</html>
