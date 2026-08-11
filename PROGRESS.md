@@ -15,8 +15,15 @@
   扇出、PLI on-join、trickle ICE 皆運作正常。過程中額外修正一個 host.html
   的語法錯誤（多餘的 `});` 導致按鈕完全沒反應，已修正並用 `node --check`
   驗證三個頁面的 inline script 語法）。
-- 下一步：Phase 4（打包成正式的 Windows/macOS 執行檔）或先補 20 台等級的
-  負載/2 小時穩定度測試（Phase 5），兩者皆待使用者決定優先順序。
+- **Phase 4 打包完成。** 修正了關鍵缺陷：原本用 `http.ServeFile` 讀磁碟上的
+  `web/` 資料夾，不是真正的單一執行檔（複製 .exe 給別人會壞掉）。已改用
+  `//go:embed` 內嵌所有前端資源，並用「執行檔單獨放在沒有 web/ 資料夾的目錄」
+  測試證實可獨立分發。已產出 `dist/` 下 Windows + macOS（Intel/Apple Silicon）
+  三個執行檔與老師快速指南。**macOS 版本尚未在真實 Mac 上測試過**，這是唯一
+  尚待驗證的缺口。
+- 下一步：把 `dist/broadcaster-windows-amd64.exe` 交給使用者做「真正雙擊執行」
+  測試（而非 `go run .`），驗證自動開瀏覽器、SmartScreen 警告、防火牆彈窗這條
+  路徑；若有 Mac 可測，同步驗證 macOS 版本。之後是 Phase 5 的 20 台負載測試。
 - 卡住的地方：無。
 
 ### 除錯記錄（Phase 1 過程中修正的 bug，供未來參考）
@@ -96,9 +103,20 @@
 
 ## Phase 4 — 打包與交付
 
-- [ ] 自動開啟預設瀏覽器（Windows: `start`, macOS: `open`）
-- [ ] 跨平台編譯（Windows .exe, macOS 執行檔）
-- [ ] 一頁圖解操作說明（含防火牆允許提示）
+- [x] 自動開啟預設瀏覽器（Windows: `start`, macOS: `open`）（Phase 1 已完成）
+- [x] `main.go` 改用 `//go:embed web` 內嵌所有前端資源，取代原本讀磁碟的
+      `http.ServeFile`。**已驗證：** 把編譯好的執行檔單獨複製到沒有 `web/`
+      資料夾的目錄執行，`/`、`/viewer`、`/help`、`/lang.js`、`/qrcode.png`
+      皆正常回應，證明是真正可獨立分發的單一執行檔。
+- [x] 跨平台編譯：`dist/broadcaster-windows-amd64.exe`、
+      `dist/broadcaster-macos-arm64`（M1/M2/M3）、
+      `dist/broadcaster-macos-amd64`（Intel Mac），皆加 `-ldflags "-s -w"` 縮小體積。
+      Pion 為純 Go 實作無 cgo 依賴，跨平台編譯無額外問題。
+      **macOS 版本僅完成編譯，尚未在真實 Mac 上實機測試**，需誠實標註此限制。
+- [x] `web/help.html` 補上 Windows SmartScreen／macOS Gatekeeper 首次執行的
+      處理步驟（未簽章執行檔的正常現象，非程式錯誤）
+- [x] `dist/README-老師版.txt` 三行版快速指南（雙擊 → 安全性警告仍要執行 →
+      防火牆允許），供不會主動點開 `/help` 的老師使用
 
 ## Phase 5 — 驗收測試
 

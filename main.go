@@ -15,6 +15,7 @@ package main
 
 import (
 	"crypto/tls"
+	"embed"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -31,7 +32,24 @@ import (
 	qrcode "github.com/skip2/go-qrcode"
 )
 
+//go:embed web
+var webFS embed.FS
+
 const port = "8443"
+
+// serveEmbedded 從內嵌的 web/ 目錄讀取檔案並回應，取代 http.ServeFile 讀磁碟，
+// 讓執行檔真正單一檔案可分發（不再依賴同目錄下的 web/ 資料夾）。
+func serveEmbedded(path, contentType string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		data, err := webFS.ReadFile(path)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", contentType)
+		w.Write(data)
+	}
+}
 
 func main() {
 	cacheDir, err := os.UserCacheDir()
@@ -49,18 +67,10 @@ func main() {
 	hub := sfu.NewHub()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/{$}", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFile(w, r, filepath.Join("web", "host.html"))
-	})
-	mux.HandleFunc("/viewer", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFile(w, r, filepath.Join("web", "viewer.html"))
-	})
-	mux.HandleFunc("/help", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFile(w, r, filepath.Join("web", "help.html"))
-	})
-	mux.HandleFunc("/lang.js", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFile(w, r, filepath.Join("web", "lang.js"))
-	})
+	mux.HandleFunc("/{$}", serveEmbedded("web/host.html", "text/html; charset=utf-8"))
+	mux.HandleFunc("/viewer", serveEmbedded("web/viewer.html", "text/html; charset=utf-8"))
+	mux.HandleFunc("/help", serveEmbedded("web/help.html", "text/html; charset=utf-8"))
+	mux.HandleFunc("/lang.js", serveEmbedded("web/lang.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("/ws/host", hub.HostHandler)
 	mux.HandleFunc("/ws/viewer", hub.ViewerHandler)
 
