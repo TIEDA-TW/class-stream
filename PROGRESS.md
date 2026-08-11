@@ -6,22 +6,29 @@
 ## 目前狀態
 
 - 日期：2026-08-11
-- 剛完成：修正 Phase 1 的關鍵 bug — 老師端與學生端建立 offer/answer 後直接送出 SDP，
-  沒有做 trickle ICE（即時交換 ICE candidate），導致雙方永遠連不上 WebRTC media
-  connection（WebSocket 本身連線正常，但畫面連不上，前端顯示「連線中斷，3秒後重試」）。
-  已在 `internal/signal/signal.go`、`web/host.html`、`web/viewer.html` 三處補上
-  `OnICECandidate`/`onicecandidate` 即時送出、`AddICECandidate`/`addIceCandidate` 即時加入。
-  另外也排查並解決了 Windows 防火牆規則只允許「公用網路」、電腦切到「私人網路」後規則
-  對不上導致連線逾時的問題（使用者已手動在「允許應用程式通過防火牆」勾選私人）。
-- 接著發現：trickle ICE 修好後連線成功，但畫面黑屏。原因是老師端 track 轉發完全沒有
-  請求關鍵影格（PLI），瀏覽器編碼器不會主動送出 I-frame，學生端 decoder 永遠沒東西可畫。
-  已在 `internal/signal/signal.go` HostHandler 的 OnTrack 內加上每 3 秒送一次
-  PLI（`rtcp.PictureLossIndication`）的 goroutine，Phase 1 先用定期送出簡化實作
-  （順便可從封包遺失中恢復），Phase 2 SFU 再改成精準的 on-join 觸發。
-- 下一步：使用者用電腦（老師端）+ 手機/平板（學生端）實測這次的修正版，確認畫面能顯示。
-  **注意：目前的成功驗證是用 Android 手機，Phase 1 真正的架構閘門是 iPad Safari
-  在自簽憑證下的表現，這項還沒打勾，Android 成功不能取代它。**
-- 卡住的地方：無，等待使用者實測回報。
+- **Phase 1 架構閘門已通過。** 實機測試 iPad Safari、Windows 筆電 Chrome、Android
+  Chrome 三個平台，畫面皆能正常顯示（過程中修正了三個 bug，見下方除錯記錄）。
+- 目前系統只支援「一位老師 + 一位學生」（Hub 只存單一 teacherTrack），尚未支援多學生
+  同時觀看，這是 Phase 2 的範圍。
+- 下一步：先做三項 Phase 3 UI 優化（停止廣播、操作說明頁、中英文切換，見下方待辦），
+  接著進入 Phase 2 SFU 多人扇出。
+- 卡住的地方：無。
+
+### 除錯記錄（Phase 1 過程中修正的 bug，供未來參考）
+
+1. **Trickle ICE 缺失** — offer/answer 建立後直接送出 SDP，未交換 ICE candidate，
+   WebSocket 訊令正常但 media connection 永遠連不上（症狀：學生端一直「連線中斷，
+   3秒後重試」）。修正：`internal/signal/signal.go`、`host.html`、`viewer.html`
+   三處加上 `OnICECandidate`/`onicecandidate` 即時送出與接收。
+2. **Windows 防火牆網路設定檔不符** — 防火牆規則只允許「公用網路」，但電腦網路設定檔
+   是「私人網路」，規則對不上導致連線逾時。解法：在「允許應用程式通過防火牆」內為
+   broadcaster.exe 額外勾選「私人」。
+3. **缺少 PLI，畫面全黑** — 老師端 track 轉發沒有請求關鍵影格，瀏覽器編碼器不會主動
+   送出 I-frame，學生端 decoder 沒東西可畫（連線成功但黑畫面）。修正：HostHandler
+   的 OnTrack 內加上每 3 秒送一次 `rtcp.PictureLossIndication` 的 goroutine。
+4. **Android Chrome 黑畫面（其他平台正常）** — `<video>` 只有 `autoplay` 沒有
+   `muted`，觸動瀏覽器自動播放政策封鎖播放（行動版 Chrome 最嚴格）。修正：加上
+   `muted` 屬性，並在 `ontrack` 內明確呼叫 `video.play()` 攔截失敗情形顯示於畫面。
 
 ## Phase 0 — 專案骨架（已完成）
 
@@ -37,15 +44,19 @@
 
 **目標：** 證明 iOS Safari 能在自簽憑證下播放本地 WebRTC 串流，且文字清晰可辨。這是本專案最大的不確定性，失敗的話整個架構要重新評估。
 
-- [ ] 最小 Go 程式：產生自簽憑證、啟動 HTTPS 伺服器
-- [ ] 最小 host.html：`getDisplayMedia` 擷取畫面、建立 PeerConnection、傳送 offer
-- [ ] 最小 viewer.html：接收 offer、建立 PeerConnection、顯示 video
-- [ ] 最小 WebSocket 信令（單一學生，不需要 SFU 扇出）
-- [ ] **實機測試：** 用真的 iPad Safari 連線，確認能顯示畫面
-- [ ] **實機測試：** 確認自簽憑證的「繼續前往」流程符合預期
-- [ ] **實機測試：** 廣播含小字的畫面，確認清晰可辨
+- [x] 最小 Go 程式：產生自簽憑證、啟動 HTTPS 伺服器
+- [x] 最小 host.html：`getDisplayMedia` 擷取畫面、建立 PeerConnection、傳送 offer
+- [x] 最小 viewer.html：接收 offer、建立 PeerConnection、顯示 video
+- [x] 最小 WebSocket 信令（單一學生，不需要 SFU 扇出）
+- [x] **實機測試：** 用真的 iPad Safari 連線，確認能顯示畫面
+- [x] **實機測試：** 確認自簽憑證的「繼續前往」流程符合預期
+- [ ] **實機測試：** 廣播含小字的畫面，確認清晰可辨（尚未專項測試，一般畫面已確認可顯示）
 
-**驗證結果：**（測試後填寫）
+**驗證結果：**
+- iPad Safari：PASS（自簽憑證「繼續前往」流程符合預期，畫面正常顯示）
+- Windows 筆電 Chrome：PASS
+- Android Chrome：PASS（過程中發現需加 `muted` 屬性才能通過自動播放政策，已修正）
+- 文字清晰度專項測試：尚未做（下次廣播 Roblox Studio 實際畫面時一併確認）
 
 ## Phase 2 — SFU 核心（Phase 1 通過後才開始）
 
